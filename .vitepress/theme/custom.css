@@ -1,0 +1,44 @@
+:root {
+  /* dev.java-inspired editorial Java palette */
+  --vp-c-brand-1: #c2410c;
+  --vp-c-brand-2: #ea580c;
+  --vp-c-brand-3: #9a3412;
+  --vp-c-brand-soft: rgba(194, 65, 12, 0.12);
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #9a3412 10%, #ea580c 60%, #0f766e 100%);
+}
+
+.dark {
+  --vp-c-brand-1: #fb923c;
+  --vp-c-brand-2: #f97316;
+  --vp-c-brand-3: #fdba74;
+  --vp-c-brand-soft: rgba(251, 146, 60, 0.16);
+}
+
+/* Responsive card container for Mermaid diagrams */
+.mermaid {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  background-color: var(--vp-c-bg-soft);
+  overflow-x: auto;
+}
+
+.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Ensure neutral-theme SVG labels & lines remain crisp in dark mode */
+.dark .mermaid svg {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+/* Guardrail / warning callouts */
+.vp-doc .custom-block.warning {
+  border-color: var(--vp-c-brand-2);
+}

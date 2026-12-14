@@ -1,0 +1,9 @@
+node_modules/
+.vitepress/dist/
+.vitepress/cache/
+.superpowers/
+.idea/
+.vscode/
+*.log
+.env
+.env.*
