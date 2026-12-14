@@ -35,6 +35,18 @@ Real backend services spend most of their CPU cycles transforming collections, p
   - `Collections.unmodifiableList(list)` is only a live read-only *view*—mutating the underlying list still changes it!
 - **Safe Removal & Sorting:** Use `list.removeIf(pred)` (no `ConcurrentModificationException`). Sort safely with `Comparator.comparing(Order::shippedAt, Comparator.nullsLast(Comparator.naturalOrder())).thenComparing(Order::id)`.
 
+```mermaid
+flowchart TD
+    Q{"What data access pattern?"}
+    Q -->|"Ordered by index, duplicates OK"| LIST["ArrayList (default List)"]
+    Q -->|"Unique items, O(1) lookup"| SET["HashSet / LinkedHashSet"]
+    Q -->|"Key-to-Value lookup"| MAP{"Keys sorted or enum?"}
+    MAP -->|"General fast lookup"| HMAP["HashMap (O(1) avg)"]
+    MAP -->|"Sorted keys"| TMAP["TreeMap (O(log n))"]
+    MAP -->|"Enum keys"| EMAP["EnumMap (array-backed)"]
+    Q -->|"FIFO Queue / Stack"| DEQUE["ArrayDeque"]
+```
+
 ---
 
 ## 2. Generics (Without PhD Theory)
@@ -86,6 +98,14 @@ String message = switch (result) {
 - **Primitive Streams (`IntStream`, `LongStream`):** `IntStream.range(0, n)`, `.sum()`, `.average()` avoid `Integer`/`Long` boxing overhead on numeric loops.
 - **CRITICAL Trap — Avoid `.parallelStream()` in Web Backends:** `parallelStream()` shares one global `ForkJoinPool.commonPool()` across the entire JVM! Blocking I/O inside it starves other HTTP requests and loses `ThreadLocal` context (`SecurityContext`, logging MDC).
 
+```mermaid
+flowchart LR
+    SRC["Source Collection"] --> FILT["filter (Lazy)"]
+    FILT --> MAP["map / flatMap (Lazy)"]
+    MAP --> TERM["Terminal Op: toList / groupingBy"]
+    TERM -->|"Pulls items one-by-one"| SRC
+```
+
 ---
 
 ## 5. Regex, Character Encodings & NIO.2 File I/O
@@ -115,6 +135,19 @@ Every web server executes requests concurrently across worker threads:
   - Never use unbounded `Executors.newCachedThreadPool()` in production; use bounded `ThreadPoolExecutor` or `try (var exec = Executors.newVirtualThreadPerTaskExecutor())` (`AutoCloseable` in Java 19+, shuts down cleanly!).
   - With `CompletableFuture.supplyAsync(...)`, always chain `.exceptionally(...)`/`.handle(...)` and `.orTimeout(...)`.
 - **Virtual Threads (Java 21+):** Scale blocking I/O cleanly. *(On Java 21–23, prefer `ReentrantLock` over `synchronized` around blocking I/O to avoid carrier-thread pinning; fixed in Java 24.)*
+
+```mermaid
+sequenceDiagram
+    participant R1 as HTTP Request 1 (Virtual Thread)
+    participant R2 as HTTP Request 2 (Virtual Thread)
+    participant CT as OS Carrier Thread
+    participant DB as Blocking I/O (DB / HTTP)
+    R1->>CT: Mount & execute service code
+    R1->>DB: Start blocking DB query
+    CT-->>R1: Unmount while waiting (no OS thread blocked)
+    R2->>CT: Mount Request 2 on same carrier thread
+    DB-->>R1: Data ready -> remount on free carrier
+```
 
 ---
 

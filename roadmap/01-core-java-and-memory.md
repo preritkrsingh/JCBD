@@ -23,6 +23,14 @@ Most beginner backend bugs aren't caused by Spring Boot or PostgreSQL—they hap
   - **`jshell`:** Built-in JDK REPL for testing Java expressions, APIs, and `record`s interactively in seconds.
 - **CLI I/O:** `System.out.printf`, `System.err`, and `Scanner` (inside `try-with-resources`).
 
+```mermaid
+flowchart LR
+    SRC["Source (.java)"] -->|"javac"| BYTE["Bytecode (.class)"]
+    BYTE -->|"java -cp ... (Classpath)"| CL["JVM ClassLoader"]
+    CL --> EXEC["Interpreter + JIT Compiler"]
+    REPL["JShell (Interactive REPL)"] -.->|"Quick experiments"| EXEC
+```
+
 ### IntelliJ IDEA & Git Hygiene
 - **Debugger:** Breakpoints + **conditional breakpoints**, **Step Over (`F8`)**, **Step Into (`F7`)**, **Resume (`F9`)**, evaluating expressions, and inspecting the **Call Stack**.
 - **Navigation & Refactoring:** Go to declaration (`Ctrl+B` / `Cmd+B`), safe rename (`Shift+F6`), extract method (`Ctrl+Alt+M` / `Cmd+Opt+M`).
@@ -118,6 +126,18 @@ Most beginner backend bugs aren't caused by Spring Boot or PostgreSQL—they hap
 - **Stack:** Per-thread frames holding local primitives and **object references**.
 - **Heap:** Shared object storage reclaimed by Garbage Collection when unreachable.
 - **Pass-by-Value:** Mutating a passed object affects the caller; reassigning the local reference does not.
+
+```mermaid
+flowchart LR
+    subgraph STACK["Thread Stack (Frame)"]
+        P["int bonus = 100"]
+        REF["Account acc (ref 0x4A)"]
+    end
+    subgraph HEAP["Shared Heap"]
+        OBJ["Account Object (0x4A) balance = 500"]
+    end
+    REF -->|"Points to heap object"| OBJ
+```
 - **Shallow vs. Deep Copy:** Copying a reference or top-level list shares nested mutable objects. Use **copy constructors** or `List.copyOf`—never use `Object.clone()` (broken design).
 
 ### Immutability & the `Object` Contract (`toString`, `equals`, `hashCode`)
@@ -147,6 +167,30 @@ Expose **what** an operation does while hiding **how** it works:
 ### 4. Polymorphism (Static vs. Dynamic Dispatch)
 - **Compile-time:** Method overloading.
 - **Runtime Dynamic Dispatch:** `PaymentGateway gw = new StripeGateway(); gw.charge(amount);` executes the concrete subtype at runtime—the backbone of Spring DI.
+
+```mermaid
+classDiagram
+    class LedgerService {
+        -LedgerRepository repo
+        +deposit(id, cents)
+    }
+    class LedgerRepository {
+        <<interface>>
+        +findById(id)
+        +save(account)
+    }
+    class InMemoryLedgerRepository {
+        +findById(id)
+        +save(account)
+    }
+    class FileLedgerRepository {
+        +findById(id)
+        +save(account)
+    }
+    LedgerService --> LedgerRepository : depends on abstraction
+    LedgerRepository <|.. InMemoryLedgerRepository : implements
+    LedgerRepository <|.. FileLedgerRepository : implements
+```
 - **Safe Downcasting:** Use pattern matching `if (gw instanceof StripeGateway stripe)` rather than unchecked casts.
 
 ### Practical SOLID Principles (Connecting Stage 1 to Spring DI)
@@ -165,6 +209,16 @@ Expose **what** an operation does while hiding **how** it works:
 - **Backend Convention:** Custom unchecked `RuntimeException`s for domain errors; wrap checked I/O exceptions preserving root cause (`super(msg, cause)`).
 - **Reading Stack Traces:** Always scan down to the **`Caused by:`** root exception first, then trace up to the first line in *your* package!
 - **Multi-catch & Suppressed Exceptions:** `catch (IOException | SQLException e)` and deterministic cleanup via **`try-with-resources`** (`AutoCloseable`).
+
+```mermaid
+flowchart TD
+    TRY["Enter try (AutoCloseable res)"] --> BODY["Execute block"]
+    BODY -->|"Normal exit"| CLOSE1["Auto res.close()"]
+    BODY -->|"Throws primary exception"| CLOSE2["Auto res.close()"]
+    CLOSE2 -->|"close() also throws"| SUPP["Attached as Suppressed Exception"]
+    CLOSE2 -->|"close() succeeds"| CATCH["Matching catch / propagate"]
+    SUPP --> CATCH
+```
 - **`assert` Trap:** Never use Java's `assert` keyword for production validation—it is **disabled** unless `-ea` is passed to the JVM! Use `if (...) throw` or `Objects.requireNonNull`.
 
 ---

@@ -32,6 +32,15 @@ my-backend/
   - `-DskipTests` (compiles tests, skips running) vs `-Dmaven.test.skip=true` (skips compiling tests too).
   - Aware of `<profiles>` and multi-module parent POMs (`<modules>`) used in larger backend repos.
 
+```mermaid
+flowchart LR
+    POM["pom.xml + BOMs"] --> M2["Local Cache (~/.m2)"]
+    CENTRAL["Maven Central"] -->|"Download missing deps"| M2
+    SRC["src/main + src/test"] --> COMP["./mvnw compile & test"]
+    M2 --> COMP
+    COMP --> JAR["target/app.jar"]
+```
+
 ---
 
 ## 2. Docker for Local Development (Consumer Level)
@@ -61,6 +70,13 @@ volumes:
 - **Compose Networking & `.env`:** Services on the same Compose network talk via **service name DNS** (`postgres:5432`), while your host IDE connects to `localhost:5432`. Keep local defaults in `.env` (git-ignored).
 - **Daily Commands:** `docker compose up -d`, `ps`, `logs -f`, `exec postgres psql -U app_user -d app_db`, `docker stats`, `docker compose down` (`-v` wipes volume). *(Building your own app `Dockerfile` comes in Stage 7.)*
 
+```mermaid
+flowchart LR
+    IDE["Java App on Host (localhost:5432)"] -->|"Port 5432:5432"| PG["Postgres Container (postgres:16-alpine)"]
+    APP_C["App Container (Stage 7)"] -.->|"Compose DNS (postgres:5432)"| PG
+    PG <--> VOL[("Named Volume: pg_data")]
+```
+
 ---
 
 ## 3. HTTP, REST Semantics, Caching & Cookies
@@ -82,6 +98,20 @@ volumes:
 | `DELETE` | Remove resource | Yes | `204 No Content` |
 
 - **Error Status Codes:** `400`, `401`, `403`, `404`, `409`, `429 Too Many Requests`, `500`, `504`.
+
+```mermaid
+flowchart TD
+    REQ["Incoming HTTP Request"] --> AUTH{"Valid credentials?"}
+    AUTH -->|"No"| S401["401 Unauthorized"]
+    AUTH -->|"Yes"| PERM{"Has permission?"}
+    PERM -->|"No"| S403["403 Forbidden"]
+    PERM -->|"Yes"| VAL{"Valid JSON & fields?"}
+    VAL -->|"No"| S400["400 Bad Request"]
+    VAL -->|"Yes"| EX{"Target exists / no conflict?"}
+    EX -->|"Missing"| S404["404 Not Found"]
+    EX -->|"Conflict"| S409["409 Conflict"]
+    EX -->|"OK"| OK["200 OK / 201 Created / 204 No Content"]
+```
 - **Tooling:** `curl -i`, IntelliJ `.http` request files, Postman/Insomnia.
 
 ---
@@ -116,6 +146,23 @@ volumes:
   - **Null Primitive Trap:** `rs.getInt("age")` silently returns `0` when the SQL column is `NULL`! Use `rs.getObject("age", Integer.class)` for nullable columns.
   - **`Statement.RETURN_GENERATED_KEYS`:** Retrieve database-generated IDs after `INSERT`.
   - **Transactions & Batches:** `conn.setAutoCommit(false)` → `commit()` / `rollback()`; `addBatch()` / `executeBatch()` for bulk writes; checking `SQLException.getSQLState()` (e.g., `"23505"` unique violation).
+
+```mermaid
+sequenceDiagram
+    participant App as Java Service
+    participant Pool as HikariCP Pool
+    participant PG as PostgreSQL
+    App->>Pool: dataSource.getConnection()
+    Pool-->>App: Borrow warm connection
+    App->>PG: setAutoCommit(false) + PreparedStatement 1
+    App->>PG: PreparedStatement 2
+    alt Both succeed
+        App->>PG: commit()
+    else Error / SQLException
+        App->>PG: rollback()
+    end
+    App->>Pool: conn.close() (returns to pool)
+```
 
 ---
 

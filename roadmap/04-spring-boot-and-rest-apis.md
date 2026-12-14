@@ -24,7 +24,19 @@ Spring Boot feels effortless until two beans implement the same interface (`NoUn
 
 ### Auto-Configuration, Proxies & Internal Events
 - `@SpringBootApplication` (`@SpringBootConfiguration` + `@EnableAutoConfiguration` + `@ComponentScan`) and starter conditional wiring.
-- **Dynamic Proxy Self-Invocation Trap:** `this.helper()` inside the same bean bypasses Spring's proxy, skipping `@Transactional` / `@Async` / `@PreAuthorize`.
+- **Dynamic Proxies (Self-Invocation Trap):** `this.helper()` inside the same bean bypasses Spring's proxy, skipping `@Transactional` / `@Async` / `@PreAuthorize`.
+
+```mermaid
+sequenceDiagram
+    participant Caller as External Caller Bean
+    participant Proxy as Spring AOP Proxy
+    participant Target as Target Service
+    Caller->>Proxy: service.processOrder()
+    Proxy->>Proxy: Start @Transactional
+    Proxy->>Target: processOrder()
+    Note over Target: Calling this.internalSave() skips Proxy!
+    Proxy-->>Caller: Commit / Rollback
+```
 - **Decoupling with Application Events:** Use `ApplicationEventPublisher` + `@EventListener` inside a monolith so `OrderService` doesn't tightly couple to `EmailService` or `AnalyticsService`.
 - **Scheduling & Async Caution (`@EnableScheduling` / `@EnableAsync`):** Spring's default scheduler uses a single thread and default async executor can spawn unbounded threads—always configure a bounded `TaskExecutor` (or Virtual Threads)!
 
@@ -33,6 +45,17 @@ Spring Boot feels effortless until two beans implement the same interface (`NoUn
 2. **`DispatcherServlet` → `HandlerInterceptor`:** Runs around controller invocation with MVC handler metadata.
 3. **Spring AOP (`@Aspect`):** Wraps bean method calls (`@Transactional`, timing aspects).
 4. **`@RestController`** → Service → Repository.
+
+```mermaid
+flowchart LR
+    REQ["HTTP Request"] --> FLT["OncePerRequestFilter (MDC / Security)"]
+    FLT --> DS["DispatcherServlet"]
+    DS --> INT["HandlerInterceptor"]
+    INT --> AOP["Spring AOP Proxy (@Transactional)"]
+    AOP --> CTRL["@RestController (@Valid DTO)"]
+    CTRL --> SVC["@Service"]
+    SVC --> REPO["@Repository"]
+```
 
 ---
 
@@ -62,6 +85,17 @@ Spring Boot feels effortless until two beans implement the same interface (`NoUn
 ### Bean Validation & Centralized `ProblemDetail` Errors
 - `spring-boot-starter-validation` + `@Valid`, custom `ConstraintValidator<ValidSlug, String>`, and separate `Create`/`Update` `record`s (or validation groups).
 - `@RestControllerAdvice` returning RFC 7807 **`ProblemDetail`** JSON for domain exceptions (`404`, `409`), malformed JSON (`HttpMessageNotReadableException` → `400`), and `MethodArgumentNotValidException` (`400` field error map)—zero leaked stack traces.
+
+```mermaid
+flowchart TD
+    BODY["Request JSON"] --> PARSE{"Valid JSON?"}
+    PARSE -->|"Malformed"| E400A["HttpMessageNotReadableException -> 400 ProblemDetail"]
+    PARSE -->|"OK"| VAL{"@Valid constraints pass?"}
+    VAL -->|"Field errors"| E400B["MethodArgumentNotValidException -> 400 + errors map"]
+    VAL -->|"OK"| SVC["Service Logic"]
+    SVC -->|"Domain exception"| ADV["@RestControllerAdvice -> 404 / 409 ProblemDetail"]
+    SVC -->|"Success"| RES["200 / 201 JSON Response"]
+```
 
 ### OpenAPI Docs & External HTTP Calls (`RestClient`)
 - Auto-generate `/swagger-ui.html` via `springdoc-openapi-starter-webmvc-ui`.
