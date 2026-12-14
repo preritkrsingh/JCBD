@@ -33,6 +33,15 @@ Writing tests *after* persistence and security lets you verify the real system e
 - **Concurrency Race Test:** Fire parallel requests via `ExecutorService` + `CountDownLatch` and assert one succeeds (`201`) while the contender gets `409 Conflict` (`@Version`).
 - **Code Quality Gates (`Important`):** Enforce layering via **ArchUnit** (`Controller` never depends on `Repository`), track coverage via **JaCoCo**, and enforce formatting via **Spotless** in Maven.
 
+```mermaid
+flowchart TD
+    E2E["@SpringBootTest + Testcontainers + WireMock (Full Stack)"]
+    DATA["@DataJpaTest + Testcontainers (Queries & Flyway)"]
+    WEB["@WebMvcTest + MockMvc (Validation & 401/403 Slices)"]
+    UNIT["Unit Tests: JUnit 5 + Mockito + AssertJ (Fastest, Most Numerous)"]
+    E2E --- DATA --- WEB --- UNIT
+```
+
 ---
 
 ## 2. Production Observability, Metrics & JVM Diagnostics
@@ -41,6 +50,19 @@ Writing tests *after* persistence and security lets you verify the real system e
 - Parameterized logging (`log.info("Order paid id={}", orderId)`—never `System.out.println`).
 - **`OncePerRequestFilter` + MDC:** Put `requestId` (`X-Request-Id`) in `MDC.put(...)` and always call `MDC.clear()` in `finally` (`ThreadLocal` leak prevention!).
 - Output **JSON logs** in `prod` (`logging.structured.format.console=logstash` or `logstash-logback-encoder`) and never log secrets/JWTs/PII.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant F as CorrelationIdFilter
+    participant MDC as SLF4J MDC (ThreadLocal)
+    participant SVC as Service Logs
+    C->>F: Request (optional X-Request-Id)
+    F->>MDC: MDC.put("requestId", id)
+    F->>SVC: Forward request
+    SVC->>SVC: log.info("Order created") -> includes requestId
+    F->>MDC: finally { MDC.clear() }
+```
 
 ### Actuator, Micrometer Custom Metrics & JVM Diagnostics
 - Expose safe endpoints (`/actuator/health`, liveness/readiness probes, `/actuator/metrics`, `/actuator/prometheus` if scraped internally); lock down `/env` and `/heapdump`.
@@ -77,6 +99,14 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=20s \
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
 ```
 - **Compose Limits & Hardening:** Configure memory/CPU limits (`deploy.resources.limits`) in `docker-compose.yml` alongside `postgres` (`condition: service_healthy`), and know Spring Boot `layertools` + read-only root filesystem (`read_only: true` + `/tmp` tmpfs) hardening.
+
+```mermaid
+flowchart LR
+    SRC["pom.xml + src/"] --> B["Stage 1: maven:3.9-temurin-21 (Build JAR)"]
+    B -->|"COPY app.jar only"| R["Stage 2: temurin:21-jre-alpine (Non-Root USER app)"]
+    R --> HC["HEALTHCHECK /actuator/health/readiness"]
+    R -->|"Compose network"| PG[("postgres:16-alpine")]
+```
 
 ---
 

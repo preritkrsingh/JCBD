@@ -20,6 +20,17 @@ Writing JWT login without token revocation, ownership checks, webhook signature 
 - **Stateless Policy & CSRF:** `SessionCreationPolicy.STATELESS`, disable `formLogin` / `httpBasic`. Disable CSRF *only* for explicit `Authorization: Bearer` header APIs; **keep CSRF enabled for cookie-based auth**.
 - **Default-Deny:** Permit only `/api/v1/auth/**` and `/actuator/health`, requiring `.anyRequest().authenticated()`.
 
+```mermaid
+flowchart TD
+    REQ["HTTP Request"] --> SFC["SecurityFilterChain"]
+    SFC -->|"No / invalid JWT"| ENT["AuthenticationEntryPoint (401 JSON)"]
+    SFC -->|"Valid JWT -> SecurityContext"| CTRL["@RestController"]
+    CTRL -->|"@PreAuthorize role fails"| DEN["AccessDeniedHandler (403 JSON)"]
+    CTRL -->|"Role OK"| SVC["@Service Ownership Check"]
+    SVC -->|"userId != ownerId"| DEN2["403 / 404 Denied"]
+    SVC -->|"Owner matches"| OK["200 OK Response"]
+```
+
 ---
 
 ## 2. Authentication, Credentials & Token Lifecycle
@@ -33,9 +44,36 @@ Writing JWT login without token revocation, ownership checks, webhook signature 
 1. **Short-Lived Access Token (JWT, ~15 min):** Signed with 256+ bit HMAC or RSA/EC keys (`sub`, `roles`, `iat`, `exp`). Verified per request via `OncePerRequestFilter` or Spring `oauth2-resource-server` `JwtDecoder`, loading `@AuthenticationPrincipal`.
 2. **Stateful Refresh Token (7–30 days):** High-entropy random token stored **hashed (SHA-256)** in PostgreSQL (`refresh_tokens` table) with `expires_at` and `revoked_at`. `/auth/refresh` rotates tokens and revokes the family on reuse detection; `/auth/logout` revokes in DB.
 
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant API as AuthController
+    participant DB as Postgres (refresh_tokens)
+    C->>API: POST /auth/login (email + password)
+    API->>DB: Verify BCrypt + store SHA-256(refresh_1)
+    API-->>C: Access JWT (15m) + refresh_1
+    C->>API: POST /auth/refresh (refresh_1)
+    API->>DB: Lookup SHA-256(refresh_1)
+    alt Valid & unrevoked
+        API->>DB: Revoke refresh_1 + store SHA-256(refresh_2)
+        API-->>C: New Access JWT + refresh_2
+    else Already revoked (theft replay!)
+        API->>DB: Revoke ALL tokens in family
+        API-->>C: 401 Unauthorized
+    end
+```
+
 ### API Keys & Webhook HMAC Signatures (Real Backend Essentials)
 - **Service-to-Service API Keys:** Prefix for display (`sk_live_...`), store hashed in DB like passwords/refresh tokens, and compare with **`MessageDigest.isEqual(...)`** (constant-time comparison preventing timing attacks!).
 - **Webhook Verification (Stripe / GitHub):** Verify `HMAC-SHA256` signatures over the **raw request body** using `MessageDigest.isEqual(...)` before trusting webhook payloads!
+
+```mermaid
+flowchart LR
+    WH["Webhook POST (Raw Body + X-Signature)"] --> HMAC["Compute HMAC-SHA256(rawBody, secret)"]
+    HMAC --> CMP{"MessageDigest.isEqual(computed, header)?"}
+    CMP -->|"False"| REJ["401 Reject Payload"]
+    CMP -->|"True"| PROC["Process Verified Webhook Event"]
+```
 
 ---
 

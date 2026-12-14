@@ -35,6 +35,15 @@ Build **one** project without copying a tutorial line-for-line. Use Stages 1–7
   - **External payment simulation:** Call a mock payment gateway via `RestClient` **outside** `@Transactional`, verified with `WireMock` timeouts/failures.
   - **Verification:** `Testcontainers` `CountDownLatch` checkout race test + full auth/validation suite.
 
+```mermaid
+flowchart LR
+    C["Client / API Consumer"] --> FLT["Rate Limit + JWT SecurityFilterChain"]
+    FLT --> CTRL["REST Controllers (@Valid DTOs)"]
+    CTRL --> SVC["Services (@Transactional + @Version)"]
+    SVC --> PG[("PostgreSQL + Flyway")]
+    SVC -->|"Outside @Transactional"| GW["External Payment API (RestClient)"]
+```
+
 ---
 
 ## 2. Post-Roadmap "Unlock Later" Map
@@ -51,6 +60,22 @@ Unlock these **only when a job or real system bottleneck requires them**:
 | **High-Throughput Concurrency & Load Testing** | Verifying throughput before launch | `spring.threads.virtual.enabled=true`, `CompletableFuture` timeouts, pinning awareness, and load testing with **`k6`** / **Gatling** |
 | **CI/CD & Cloud Deployment** | Automating PR checks and hosting publicly | GitHub Actions (`./mvnw verify` running Testcontainers + Spotless/JaCoCo), deploying containers to Railway / Fly.io / AWS ECS |
 | **Modular Monolith → Microservices** | Multiple teams scaling independently | **Spring Modulith** boundaries first; microservices only when org scale justifies OpenTelemetry tracing & eventual consistency |
+
+```mermaid
+flowchart LR
+    SVC["OrderService (@Transactional)"] -->|"1. Save Order + Outbox Row atomically"| DB[("PostgreSQL")]
+    RELAY["Outbox Poller / CDC"] -->|"2. Read unpublished events"| DB
+    RELAY -->|"3. Publish reliably"| MQ["Kafka / RabbitMQ"]
+    MQ --> CONS["Idempotent Email / Inventory Consumer"]
+```
+
+```mermaid
+flowchart TD
+    D1["Deploy 1 (Expand): Add new_col (nullable) via Flyway"] --> D2["Deploy 2: App dual-writes old_col & new_col"]
+    D2 --> D3["Backfill historical rows"]
+    D3 --> D4["Deploy 3: App reads new_col only"]
+    D4 --> D5["Deploy 4 (Contract): Drop old_col safely"]
+```
 
 ---
 
