@@ -12,7 +12,7 @@ flowchart TD
     T1["5.1 Flyway & ddl-auto=validate"] --> T2["5.2 open-in-view=false, @MappedSuperclass, EnumType.STRING & JSONB"]
     T2 --> T3["5.3 Persistence Context, getReferenceById & @Modifying"]
     T3 --> T4["5.4 Relationships, LAZY & Cascade Safety"]
-    T4 --> T5["5.5 N+1 Fixes, Projections & Specification<T>"]
+    T4 --> T5["5.5 N+1 Fixes, Projections & Specification&lt;T&gt;"]
     T5 --> T6["5.6 Safe Pagination & SEQUENCE Batching"]
     T6 --> T7["5.7 Transactions, AFTER_COMMIT, @Version & HikariCP Sizing"]
     T7 --> CP["Checkpoint: Postgres + Flyway API"]

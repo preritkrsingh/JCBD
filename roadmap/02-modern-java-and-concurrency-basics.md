@@ -19,10 +19,10 @@ Real backend services spend most of their CPU cycles transforming collections, p
 | Need | Implementation | Real Backend Reality |
 | :--- | :--- | :--- |
 | Ordered list, fast index lookup | `ArrayList` | Default `95%` of the time; avoid `LinkedList` (poor CPU cache locality) |
-| Unique items, $O(1)$ lookup | `HashSet` | Requires working `equals()` + `hashCode()` |
+| Unique items, `O(1)` lookup | `HashSet` | Requires working `equals()` + `hashCode()` |
 | Unique items in insertion order | `LinkedHashSet` | Deterministic API output without duplicates |
-| Key-value lookup ($O(1)$ avg) | `HashMap` | **Never mutate a key's `hashCode` fields after inserting**—entry becomes unfindable! |
-| Sorted keys ($O(\log n)$) | `TreeMap` / `TreeSet` | Keys must be `Comparable` or use a `Comparator` |
+| Key-value lookup (`O(1)` avg) | `HashMap` | **Never mutate a key's `hashCode` fields after inserting**—entry becomes unfindable! |
+| Sorted keys (`O(log n)`) | `TreeMap` / `TreeSet` | Keys must be `Comparable` or use a `Comparator` |
 | Enum keys/sets | `EnumMap`, `EnumSet` | Bit-vector backed—extremely fast & memory-efficient |
 | Queue / Stack / Priority | `ArrayDeque`, `PriorityQueue` | Faster/cleaner than legacy `Stack` |
 

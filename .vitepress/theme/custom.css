@@ -33,11 +33,6 @@
   height: auto;
 }
 
-/* Ensure neutral-theme SVG labels & lines remain crisp in dark mode */
-.dark .mermaid svg {
-  filter: invert(0.9) hue-rotate(180deg);
-}
-
 /* Guardrail / warning callouts */
 .vp-doc .custom-block.warning {
   border-color: var(--vp-c-brand-2);
