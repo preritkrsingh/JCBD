@@ -32,7 +32,7 @@ flowchart LR
 | **Stage 7** | Automated Testing, Observability & Shipping | `JUnit 5`, `Mockito`, `MockMvc`, `Testcontainers`, structured logs, Actuator, multi-stage `Dockerfile` | [07-testing-observability-and-shipping.md](./07-testing-observability-and-shipping.md) | [07-testing-ops-docker-topics.md](./topics/07-testing-ops-docker-topics.md) |
 | **Stage 8** | Capstone Project & Scale Unlocks | End-to-end backend projects + Redis, Kafka/RabbitMQ, Virtual Threads, CI/CD | [08-capstone-and-scale-unlocks.md](./08-capstone-and-scale-unlocks.md) | [08-capstone-unlocks-topics.md](./topics/08-capstone-unlocks-topics.md) |
 
-See also: [All Topic-by-Topic Roadmaps Index](./topics/00-topics-index.md)
+See also: [All Topic-by-Topic Roadmaps Index](./topics/00-topics-index.md) | [What to Ignore for Now](./ignore-for-now.md)
 
 ---
 
